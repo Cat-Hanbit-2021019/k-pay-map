@@ -177,7 +177,7 @@ function applyPastelMapTheme(map: MapboxGLMap) {
   const safePaint = (layerId: string, prop: string, value: unknown) => {
     if (map.getLayer(layerId)) {
       try {
-        map.setPaintProperty(layerId, prop, value as never);
+        map.setPaintProperty(layerId, prop as never, value as never);
       } catch {
         // 스타일 레이어 차이 무시
       }
@@ -516,13 +516,23 @@ const handleSelectStore = (store: StoreItem) => {
     setIsSearchOpen(false);
     setIsLangMenuOpen(false);
 
-    const feature = e.features?.[0];
-    if (!feature) {
+    const rawFeature = e.features?.[0];
+    if (!rawFeature) {
       setSelectedStore(null);
       return;
     }
 
-    if (feature.layer?.id === 'clusters' && feature.geometry.type === 'Point') {
+    const feature = rawFeature as unknown as {
+      layer?: { id?: string };
+      properties?: Record<string, unknown> | null;
+      geometry?: { type?: string; coordinates?: [number, number] };
+    };
+
+    if (
+      feature.layer?.id === 'clusters' &&
+      feature.geometry?.type === 'Point' &&
+      Array.isArray(feature.geometry.coordinates)
+    ) {
       const clusterId = Number(feature.properties?.cluster_id);
       const [lng, lat] = feature.geometry.coordinates;
       const map = mapRef.current?.getMap();
