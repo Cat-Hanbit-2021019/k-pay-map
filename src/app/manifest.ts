@@ -1,22 +1,33 @@
+// src/app/manifest.ts 예시
 import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'K-Pay Map — Korea Tourist Payment Map',
+    name: 'K-Pay Map — Seoul Tourist Payment Map',
     short_name: 'K-Pay Map',
-    description:
-      '해외카드 및 애플페이 결제 가능 매장 실시간 크라우드소싱 지도',
+    description: 'Real-time foreign card & Apple Pay acceptance map for Seoul.',
     start_url: '/',
     display: 'standalone',
-    orientation: 'portrait',
-    background_color: '#f8f6f1',
+    background_color: '#1c1917',
     theme_color: '#1c1917',
     icons: [
       {
-        src: '/icon.svg',
-        sizes: 'any',
-        type: 'image/svg+xml',
+        src: '/icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
         purpose: 'any',
+      },
+      {
+        src: '/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
       },
     ],
   };
