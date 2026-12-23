@@ -20,7 +20,7 @@ import MapboxMap, {
   type MapMouseEvent,
   type MapRef,
 } from 'react-map-gl/mapbox';
-import type { GeoJSONSource, Map as MapboxGLMap } from 'mapbox-gl';
+import type { Map as MapboxGLMap } from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, MapPin, Store, LifeBuoy, Globe } from 'lucide-react';
@@ -73,46 +73,171 @@ const JELLY_STYLE = {
   gray: { bg: 'bg-stone-400', ring: 'ring-stone-200', emoji: '❔' },
 } as const;
 
-const CLUSTER_LAYER: LayerProps = {
-  id: 'clusters',
+// 결제 가능(초록) 구역 색칠 레이어
+const ZONE_GREEN_LAYER: LayerProps = {
+  id: 'zone-green-heatmap',
+  type: 'heatmap',
+  source: 'stores-source',
+  filter: ['==', ['get', 'status_color'], 'green'],
+  paint: {
+    'heatmap-weight': 1,
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 1.4],
+    'heatmap-radius': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      11,
+      22,
+      13,
+      34,
+      15,
+      48,
+      17,
+      56,
+    ],
+    'heatmap-color': [
+      'interpolate',
+      ['linear'],
+      ['heatmap-density'],
+      0,
+      'rgba(16, 185, 129, 0)',
+      0.15,
+      'rgba(52, 211, 153, 0.28)',
+      0.45,
+      'rgba(16, 185, 129, 0.5)',
+      0.8,
+      'rgba(5, 150, 105, 0.68)',
+      1,
+      'rgba(4, 120, 87, 0.78)',
+    ],
+    'heatmap-opacity': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.5,
+      0.85,
+      16.5,
+      0.2,
+    ],
+  },
+};
+
+// 부분 가능(노랑) 구역 색칠 레이어
+const ZONE_YELLOW_LAYER: LayerProps = {
+  id: 'zone-yellow-heatmap',
+  type: 'heatmap',
+  source: 'stores-source',
+  filter: ['==', ['get', 'status_color'], 'yellow'],
+  paint: {
+    'heatmap-weight': 1,
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.8, 15, 1.3],
+    'heatmap-radius': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      11,
+      20,
+      13,
+      30,
+      15,
+      42,
+      17,
+      50,
+    ],
+    'heatmap-color': [
+      'interpolate',
+      ['linear'],
+      ['heatmap-density'],
+      0,
+      'rgba(245, 158, 11, 0)',
+      0.2,
+      'rgba(251, 191, 36, 0.25)',
+      0.55,
+      'rgba(245, 158, 11, 0.48)',
+      1,
+      'rgba(217, 119, 6, 0.68)',
+    ],
+    'heatmap-opacity': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.5,
+      0.82,
+      16.5,
+      0.2,
+    ],
+  },
+};
+
+// 결제 불가(빨강) 구역 색칠 레이어 (초록 위에 그려져 주의 구역이 가려지지 않음)
+const ZONE_RED_LAYER: LayerProps = {
+  id: 'zone-red-heatmap',
+  type: 'heatmap',
+  source: 'stores-source',
+  filter: ['==', ['get', 'status_color'], 'red'],
+  paint: {
+    'heatmap-weight': 1,
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 11, 0.85, 15, 1.45],
+    'heatmap-radius': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      11,
+      22,
+      13,
+      34,
+      15,
+      48,
+      17,
+      56,
+    ],
+    'heatmap-color': [
+      'interpolate',
+      ['linear'],
+      ['heatmap-density'],
+      0,
+      'rgba(244, 63, 94, 0)',
+      0.15,
+      'rgba(251, 113, 133, 0.3)',
+      0.45,
+      'rgba(244, 63, 94, 0.54)',
+      0.8,
+      'rgba(225, 29, 72, 0.72)',
+      1,
+      'rgba(190, 18, 60, 0.82)',
+    ],
+    'heatmap-opacity': [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      14.5,
+      0.88,
+      16.5,
+      0.22,
+    ],
+  },
+};
+
+// 축소 상태의 미확인(gray) 매장: 거슬리지 않는 은은한 미니 점으로만 표시
+const GRAY_OVERVIEW_LAYER: LayerProps = {
+  id: 'gray-overview-dots',
   type: 'circle',
   source: 'stores-source',
-  filter: ['has', 'point_count'],
+  maxzoom: 14.5,
+  filter: ['==', ['get', 'status_color'], 'gray'],
   paint: {
-    'circle-color': [
-      'step',
-      ['get', 'point_count'],
-      '#57534e',
-      30,
-      '#292524',
-      100,
-      '#1c1917',
-    ],
-    'circle-radius': ['step', ['get', 'point_count'], 17, 30, 21, 100, 26],
-    'circle-stroke-width': 3,
-    'circle-stroke-color': '#ffffff',
-    'circle-opacity': 0.92,
+    'circle-color': '#a8a29e',
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.8, 14.5, 3.2],
+    'circle-opacity': 0.32,
   },
 };
 
-const CLUSTER_COUNT_LAYER: LayerProps = {
-  id: 'cluster-count',
-  type: 'symbol',
-  source: 'stores-source',
-  filter: ['has', 'point_count'],
-  layout: {
-    'text-field': ['get', 'point_count_abbreviated'],
-    'text-font': ['DIN Offc Pro Medium', 'Arial Unicode MS Bold'],
-    'text-size': 12,
-  },
-  paint: { 'text-color': '#ffffff' },
-};
-
+// 확대 시 나타나는 클릭 가능한 개별 매장 핀
 const UNCLUSTERED_POINT_LAYER: LayerProps = {
   id: 'unclustered-point',
   type: 'circle',
   source: 'stores-source',
-  filter: ['!', ['has', 'point_count']],
+  minzoom: 14.5,
   layout: {
     'circle-sort-key': [
       'case',
@@ -126,36 +251,36 @@ const UNCLUSTERED_POINT_LAYER: LayerProps = {
       'match',
       ['get', 'status_color'],
       'green',
-      '#34d399',
+      '#10b981',
       'yellow',
-      '#fbbf24',
+      '#f59e0b',
       'red',
-      '#fb7185',
+      '#f43f5e',
       '#a8a29e',
     ],
     'circle-radius': [
       'case',
       ['==', ['get', 'status_color'], 'gray'],
-      6.5,
-      9.5,
+      6,
+      9,
     ],
     'circle-stroke-width': 2.5,
     'circle-stroke-color': '#ffffff',
     'circle-opacity': [
       'case',
       ['==', ['get', 'status_color'], 'gray'],
-      0.85,
+      0.8,
       1,
     ],
   },
 };
 
+// 줌 16 이상 매장 이름 라벨
 const UNCLUSTERED_LABEL_LAYER: LayerProps = {
   id: 'unclustered-label',
   type: 'symbol',
   source: 'stores-source',
   minzoom: 16,
-  filter: ['!', ['has', 'point_count']],
   layout: {
     'text-field': ['get', 'display_name'],
     'text-size': 11,
@@ -171,7 +296,7 @@ const UNCLUSTERED_LABEL_LAYER: LayerProps = {
   },
 };
 
-const INTERACTIVE_LAYERS = ['clusters', 'unclustered-point'];
+const INTERACTIVE_LAYERS = ['unclustered-point'];
 
 function applyPastelMapTheme(map: MapboxGLMap) {
   const safePaint = (layerId: string, prop: string, value: unknown) => {
@@ -525,27 +650,7 @@ const handleSelectStore = (store: StoreItem) => {
     const feature = rawFeature as unknown as {
       layer?: { id?: string };
       properties?: Record<string, unknown> | null;
-      geometry?: { type?: string; coordinates?: [number, number] };
     };
-
-    if (
-      feature.layer?.id === 'clusters' &&
-      feature.geometry?.type === 'Point' &&
-      Array.isArray(feature.geometry.coordinates)
-    ) {
-      const clusterId = Number(feature.properties?.cluster_id);
-      const [lng, lat] = feature.geometry.coordinates;
-      const map = mapRef.current?.getMap();
-      const source = map?.getSource('stores-source') as
-        | GeoJSONSource
-        | undefined;
-
-      source?.getClusterExpansionZoom(clusterId, (err, zoom) => {
-        if (err || zoom == null) return;
-        flyToLocation(lng, lat, Math.min(zoom + 0.6, 18));
-      });
-      return;
-    }
 
     if (feature.layer?.id === 'unclustered-point') {
       const storeId = String(feature.properties?.id ?? '');
@@ -960,17 +1065,11 @@ const handleSelectStore = (store: StoreItem) => {
           showUserHeading
         />
 
-        <Source
-          id="stores-source"
-          type="geojson"
-          data={storesGeoJson}
-          cluster={true}
-          maxzoom={18}
-          clusterMaxZoom={15}
-          clusterRadius={48}
-        >
-          <Layer {...CLUSTER_LAYER} />
-          <Layer {...CLUSTER_COUNT_LAYER} />
+        <Source id="stores-source" type="geojson" data={storesGeoJson}>
+          <Layer {...GRAY_OVERVIEW_LAYER} />
+          <Layer {...ZONE_GREEN_LAYER} />
+          <Layer {...ZONE_YELLOW_LAYER} />
+          <Layer {...ZONE_RED_LAYER} />
           <Layer {...UNCLUSTERED_POINT_LAYER} />
           <Layer {...UNCLUSTERED_LABEL_LAYER} />
         </Source>
